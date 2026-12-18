@@ -58,7 +58,7 @@ main{padding-top:5.6rem}
 .cat.on .ct{opacity:1}
 .note{grid-area:note;font-size:.9rem;color:var(--muted)}
 .stage{grid-area:stage;position:sticky;top:1.5rem;align-self:start;height:calc(100svh - 7rem);display:flex;flex-direction:column;gap:.7rem}
-.frame{position:relative;flex:1;min-height:0;display:block;cursor:pointer}
+.frame{position:relative;flex:1;min-height:0;display:block;cursor:pointer;touch-action:pan-y}
 .frame img{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:var(--r);opacity:0;transition:opacity .6s var(--ease)}
 .frame img.on{opacity:1}
 .stage figcaption{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem;color:var(--muted)}

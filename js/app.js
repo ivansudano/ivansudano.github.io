@@ -115,6 +115,17 @@ function home() {
   // Con il cursore sopra la foto, resta ferma.
   frame.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') resting = false; });
   frame.addEventListener('pointerleave', () => { resting = true; });
+  // Sul telefono: con il dito si scorrono le foto della serie, a destra e a sinistra.
+  let sx = 0, sy = 0, swiped = false, hold = null;
+  frame.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; sx = e.clientX; sy = e.clientY; swiped = false; resting = false; clearTimeout(hold); });
+  frame.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse') return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) { swiped = true; show(r, k + (dx < 0 ? 1 : -1)); restart(); }
+    hold = setTimeout(() => { resting = true; }, 5000);
+  });
+  frame.addEventListener('pointercancel', () => { hold = setTimeout(() => { resting = true; }, 5000); });
+  frame.addEventListener('click', e => { if (swiped) { e.preventDefault(); swiped = false; } });
   // Sul telefono le serie girano da sole finche' non si tocca.
   if (!canHover && !reduce) {
     const rot = setInterval(() => { if (resting && !document.hidden) show((r + 1) % rows.length, 0); }, 5200);
