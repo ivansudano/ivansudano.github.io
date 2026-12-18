@@ -14,7 +14,8 @@
     cols = Math.ceil(W / cell) + 1; rows = Math.ceil(H / cell) + 1;
     if (active) draw(performance.now());
   }
-  const move = e => { tx = e.clientX; ty = e.clientY; last = performance.now(); seen = true; };
+  // Con il dito (telefono o tablet) i cerchi si muovono da soli e non seguono il tocco.
+  const move = e => { if (e.pointerType !== 'mouse') return; tx = e.clientX; ty = e.clientY; last = performance.now(); seen = true; };
   addEventListener('pointermove', move, {passive: true});
   addEventListener('pointerdown', move, {passive: true});
   function draw(t) {
