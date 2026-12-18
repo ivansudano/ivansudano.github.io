@@ -3,23 +3,9 @@
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg>';
-const TT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 2h-3.2v13.4a2.900 2.900 0 1 1-2.900-2.900c.3 0 .6 0 .8.100V9.300a6.200 6.200 0 1 0 5.300 6.100V8.600a7.800 7.800 0 0 0 4.400 1.400V6.800a4.600 4.600 0 0 1-4.400-4.800z"/></svg>';
 const hdl = u => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '').split('/').pop().replace(/^@/, '');
-const ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
-const ICO = {
-  home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
-  macchine: '<path d="M4 17h16M3.5 13l2-5h13l2 5v4h-17zM7.5 13h.01M16.5 13h.01"/>',
-  ritratti: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
-  natura: '<path d="M3 19l6-10 4 6 2-3 6 7z"/><circle cx="17" cy="6" r="1.5"/>',
-  architettura: '<path d="M5 21V5l7-2 7 2v16M3 21h18M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-4h4v4"/>',
-  street: '<path d="M12 21s-6-5.500-6-10a6 6 0 0 1 12 0c0 4.500-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',
-  tutte: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>',
-  cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>'
-};
-const ico = k => `<svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.cam}</svg>`;
-
-let D = null, byId = {}, view = $('#view');
+let D = null, byId = {}, G = {}, view = $('#view');
 
 async function load() {
   const r = await fetch('data/photos.json', {cache: 'no-cache'});
@@ -27,111 +13,210 @@ async function load() {
   byId = Object.fromEntries(D.photos.map(p => [p.id, p]));
 }
 const catPhotos = id => D.photos.filter(p => p.category === id);
-const photoFocus = p => p && p.focus ? `style="--focus:${esc(p.focus)}"` : '';
+const subPhotos = (c, sb) => D.photos.filter(p => p.category === c.id && p.sub === sb.id);
 const coverOf = (cat, sub) => {
-  let p = null;
-  if (sub) { p = byId[sub.cover] || D.photos.find(x => x.category === cat.id && x.sub === sub.id); }
-  else p = byId[cat.cover] || catPhotos(cat.id)[0];
-  return p;
+  if (sub) return byId[sub.cover] || subPhotos(cat, sub)[0];
+  return byId[cat.cover] || catPhotos(cat.id)[0];
 };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const nFoto = n => plural(n, 'foto', 'foto');
+
+/* ---------- immagini ---------- */
+const tw = p => Math.round(p.w >= p.h ? 800 : 800 * p.w / p.h);
+const pimg = (p, sizes, eager) =>
+  `<img src="${esc(p.thumb)}" srcset="${esc(p.thumb)} ${tw(p)}w, ${esc(p.src)} ${p.w}w" sizes="${sizes}" width="${p.w}" height="${p.h}" alt="${esc(p.title || '')}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" style="--focus:${esc(p.focus || '50% 50%')}">`;
+const grp = (name, list) => (G[name] = list);
+// Una foto che si apre a schermo intero. g = nome del gruppo, i = posizione nel gruppo.
+const fig = (p, g, i, sizes, {cap = true, cls = ''} = {}) =>
+  `<figure class="fig rv ${cls}"><button class="pic" data-g="${g}" data-i="${i}" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}" aria-label="Apri la foto${p.title ? ': ' + esc(p.title) : ''}">${pimg(p, sizes)}</button>${cap && p.title ? `<figcaption>${esc(p.title)}</figcaption>` : ''}</figure>`;
+const figs = (g, list, sizes, opt) => grp(g, list) && list.map((p, i) => fig(p, g, i, sizes, opt)).join('');
+const more = (href, label) => `<a class="more rv" href="${href}">${esc(label)}<span aria-hidden="true"> →</span></a>`;
+const stripName = t => String(t || '').replace(/^.*·\s*/, '');
 
 /* ---------- chrome ---------- */
 function chrome() {
   const s = D.site;
-  const links = [['#/', 'Home', 'home', ''], ...D.categories.map(c => [`#/c/${c.id}`, c.name, c.id, catPhotos(c.id).length]), ['#/c/all', 'Tutte le foto', 'tutte', D.photos.length]];
-  $('#menu').innerHTML = links.map(([h, t, k, n]) => `<a href="${h}" data-nav>${ico(k)}<span class="ml">${esc(t)}</span>${n !== '' ? `<span class="mc">${n}</span>` : ''}</a>`).join('') +
-    `<div class="m-social"><a href="${esc(s.instagram)}" target="_blank" rel="noopener">${IG}<span>Instagram</span></a><a href="${esc(s.tiktok)}" target="_blank" rel="noopener">${TT}<span>TikTok</span></a></div>`;
-  $('#social').innerHTML =
-    `<a href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="Instagram @${esc(hdl(s.instagram))}">${IG}</a>` +
-    `<a href="${esc(s.tiktok)}" target="_blank" rel="noopener" aria-label="TikTok @${esc(hdl(s.tiktok))}">${TT}</a>`;
-  $('#copy').textContent = `© ${new Date().getFullYear()} ${s.name} · @${hdl(s.instagram)}`;
-  $('#flinks').innerHTML = `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram</a> &nbsp;·&nbsp; <a href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok</a>`;
+  const full = s.fullName || 'Ivan Sudano';
+  const links = [`<a href="#/" rel="home">${esc(full)}</a>`,
+    ...D.categories.filter(c => catPhotos(c.id).length).map(c => `<a href="#/c/${esc(c.id)}">${esc(c.name)}</a>`),
+    `<a href="${esc(s.instagram)}" target="_blank" rel="noopener" data-ts-keep>Instagram</a>`];
+  $('#menu').innerHTML = links.join('');
+  $('#copy').textContent = `© ${new Date().getFullYear()} ${full}`;
+  $('#flinks').innerHTML = `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram @${esc(hdl(s.instagram))}</a>${s.tiktok ? ` <a href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok</a>` : ''}`;
+  const m = document.createElement('script'); m.src = 'js/menu.js?v=12'; document.body.append(m);
 }
 function markNav(hash) {
-  document.querySelectorAll('#menu a[data-nav]').forEach(a => {
+  document.querySelectorAll('nav[data-ts-menu] a[href^="#/"]').forEach(a => {
     const h = a.getAttribute('href');
-    a.classList.toggle('on', h === hash || (h !== '#/' && hash.startsWith(h + '/')));
+    if (h !== '#/' && hash.startsWith(h)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
-const menu = $('#menu'), burger = $('#burger');
-function toggleMenu(open) {
-  menu.classList.toggle('open', open);
-  burger.setAttribute('aria-expanded', open);
-  document.body.classList.toggle('lock', open);
-}
-burger.onclick = () => toggleMenu(!menu.classList.contains('open'));
-menu.addEventListener('click', e => { if (e.target.closest('a')) toggleMenu(false); });
 
-const nav = $('#nav'); let lastY = 0;
-addEventListener('scroll', () => {
-  const y = scrollY;
-  nav.classList.toggle('solid', y > 40);
-  nav.classList.toggle('hide', y > lastY && y > 400 && !menu.classList.contains('open') && !$('#lb').classList.contains('open'));
-  lastY = y;
-  const hi = $('.hero-bg'); if (hi && y < innerHeight && innerWidth > 700) hi.style.transform = `translateY(${y * .18}px)`;
-}, {passive: true});
-
-/* ---------- reveal / lazy ---------- */
+/* ---------- comparsa ---------- */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -6% 0px'});
 function arm(root) {
-  root.querySelectorAll('.ph').forEach((el, i) => { el.style.transitionDelay = (i % 6) * 70 + 'ms'; io.observe(el); });
-  root.querySelectorAll('img[data-ld]').forEach(img => {
-    const done = () => img.classList.add('ld');
-    img.complete && img.naturalWidth ? done() : img.addEventListener('load', done, {once: true});
+  root.querySelectorAll('.rv, .ph').forEach(el => io.observe(el));
+  root.querySelectorAll('.pic img').forEach(im => {
+    const done = () => im.classList.add('ld');
+    im.complete && im.naturalWidth ? done() : im.addEventListener('load', done, {once: true});
   });
 }
 
-/* ---------- views ---------- */
-function home() {
+/* ---------- home ---------- */
+function opening() {
   const s = D.site;
-  const cats = D.categories.filter(c => catPhotos(c.id).length);
-  const n = cats.length;
-  const cards = cats.map((c, i) => {
-    let cls = '';
-    if (n === 5 && i < 2) cls = 'w3';
-    else if (n !== 5) {
-      const rest = n - 2, k = i - 2;
-      if (n >= 2 && i < 2 && n % 3 !== 0) cls = 'w3';
-      else if (n === 1) cls = 'w6';
-      else if (i >= 2 && rest % 3 === 1 && k === rest - 1) cls = 'w6';
-      else if (i >= 2 && rest % 3 === 2 && k >= rest - 2) cls = 'w3';
-    }
-    const p = coverOf(c);
-    return `<a class="card ${cls}" href="#/c/${c.id}" ${photoFocus(p)}>
-      <img src="${esc(p.thumb)}" srcset="${esc(p.thumb)} 800w, ${esc(p.src)} 2200w" sizes="(max-width:700px) 50vw, 33vw" alt="${esc(c.name)}" loading="lazy">
-      <div class="txt"><div><h3>${esc(c.name)}</h3><div class="n">${catPhotos(c.id).length} FOTO</div></div><span class="arr">${ARROW}</span></div></a>`;
-  }).join('');
-  const projs = [];
-  D.categories.forEach(c => (c.subs || []).forEach(sb => { const l = D.photos.filter(p => p.category === c.id && p.sub === sb.id); if (l.length) projs.push({c, sb, l, p: coverOf(c, sb)}); }));
-  const projHtml = projs.length ? `<section class="block" id="progetti" style="padding-top:0"><div class="wrap"><div class="head"><h2>Progetti</h2><span class="meta">Serie e storie</span></div><div class="projects">` +
-    projs.map(({c, sb, l, p}) => `<a class="proj" href="#/c/${c.id}/${sb.id}" ${photoFocus(p)}><div class="pic"><img src="${esc(p.thumb)}" srcset="${esc(p.thumb)} 800w, ${esc(p.src)} 2200w" sizes="(max-width:900px) 100vw, 50vw" alt="${esc(sb.name)}" loading="lazy"></div>
-      <div class="info"><span class="eyebrow">${esc(c.name)} · ${l.length} foto</span><h3>${esc(sb.name)}</h3>${sb.description ? `<p>${esc(sb.description)}</p>` : ''}<span class="go">Guarda il progetto →</span></div></a>`).join('') +
-    `</div></div></section>` : '';
-  view.innerHTML = `
-  <section class="hero">
-    <div class="hero-bg"><img class="hero-img on" alt="" fetchpriority="high"><img class="hero-img" alt=""></div>
-    <div class="wrap hero-inner">
-      <span class="eyebrow">@${esc(hdl(s.instagram))}</span>
-      <div class="ht"><h1></h1><p class="tag"></p></div>
-      <div class="cta"><a class="btn" href="#portfolio" data-scroll>Esplora il portfolio ${ARROW}</a><a class="btn ghost" href="#/c/all">Tutte le foto</a></div>
-      <div class="dots" role="tablist" aria-label="Presentazione"></div>
-    </div><div class="cue"></div>
-  </section>
-  <section class="block" id="portfolio"><div class="wrap"><div class="head"><h2>Portfolio</h2><span class="meta">${D.photos.length} fotografie</span></div><div class="cats">${cards}</div></div></section>
-  ${projHtml}
-  <section class="block" id="contatti" style="padding-top:0"><div class="wrap about">
-    <div><span class="eyebrow">Chi sono</span><h2>${esc(s.aboutTitle || 'Dietro l\'obiettivo')}</h2><p>${esc(s.about || '')}</p></div>
-    <div class="links">
-      <a href="${esc(s.instagram)}" target="_blank" rel="noopener"><span>Instagram<small>@${esc(hdl(s.instagram))}</small></span>${IG}</a>
-      <a href="${esc(s.tiktok)}" target="_blank" rel="noopener"><span>TikTok<small>@${esc(hdl(s.tiktok))}</small></span>${TT}</a>
-    </div></div></section>`;
-  startHero();
+  const p = byId[s.hero] || D.photos[0];
+  const [first, ...rest] = (s.fullName || 'Ivan Sudano').split(' ');
+  const ig = s.instagram;
+  grp('hero', [p]);
+  return `<section class="open">
+    <h1 class="title ts-title">${esc(first)}${rest.length ? `<br>${esc(rest.join(' '))}` : ''}</h1>
+    <p class="context">${esc(s.tagline || '')}</p>
+    <div class="work"><button class="pic" data-g="hero" data-i="0" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}" aria-label="Apri la foto: ${esc(p.title || '')}">${pimg(p, '(max-width:760px) 100vw, 58vw', true)}</button>${p.title ? `<p class="credit">${esc(p.title)}</p>` : ''}</div>
+    <div class="action"><a class="ts-button" href="#lavori" data-scroll>Guarda i lavori</a><a class="plain" href="${esc(ig)}" target="_blank" rel="noopener">Scrivimi su Instagram</a></div>
+  </section>`;
+}
+
+// Serie con nome (sub): una riga di foto da scorrere di lato.
+function strip(c, sb, id) {
+  const l = subPhotos(c, sb); if (!l.length) return '';
+  return `<section class="sec strip" ${id ? `id="${id}"` : ''}>
+    <header class="sh"><h2 class="ts-title rv">${esc(sb.name)}</h2>${sb.description ? `<p class="rv">${esc(sb.description)}</p>` : ''}</header>
+    <div class="rail" tabindex="0" role="group" aria-label="${esc(sb.name)}: foto da scorrere">${figs('s-' + sb.id, l, '(max-width:760px) 82vw, 46vw', {})}</div>
+    <div class="sh">${more(`#/c/${c.id}/${sb.id}`, `Tutte le foto di ${sb.name} (${l.length})`)}</div></section>`;
+}
+
+// Cielo stellato: tre foto verticali, quella centrale piu' grande.
+function sky(c, sb) {
+  const l = subPhotos(c, sb); if (!l.length) return '';
+  const mid = l.length > 1 ? [l[1], l[0], ...l.slice(2)] : l;
+  return `<section class="sec sky">
+    <header class="sh"><h2 class="ts-title rv">${esc(sb.name)}</h2>${sb.description ? `<p class="rv">${esc(sb.description)}</p>` : ''}</header>
+    <div class="skyrow">${figs('s-' + sb.id, mid, '(max-width:760px) 90vw, 40vw', {cap: false})}</div>
+    <div class="sh">${more(`#/c/${c.id}/${sb.id}`, `Tutte le foto del cielo stellato (${l.length})`)}</div></section>`;
+}
+
+// Stessa macchina, due distanze: la foto piu' larga e quella piu' stretta della stessa auto.
+function compare() {
+  const groups = {};
+  D.photos.filter(p => p.category === 'macchine' && p.sub === '' && p.title).forEach(p => (groups[p.title] ||= []).push(p));
+  const best = Object.entries(groups).sort((a, b) => b[1].length - a[1].length)[0];
+  if (!best || best[1].length < 2) return '';
+  const l = best[1].slice().sort((a, b) => b.w / b.h - a.w / a.h);
+  const wide = l[0], tall = l[l.length - 1];
+  grp('cmp', [wide, tall]);
+  return `<section class="sec cmp">
+    <header class="sh"><h2 class="ts-title rv">Una macchina, due distanze</h2><p class="rv">${esc(best[0])}: l’auto intera nella strada e un dettaglio del muso.</p></header>
+    <div class="cmprow">${fig(wide, 'cmp', 0, '(max-width:760px) 100vw, 62vw', {cap: false, cls: 'a'})}${fig(tall, 'cmp', 1, '(max-width:760px) 70vw, 30vw', {cap: false, cls: 'b'})}</div>
+    <div class="sh">${more('#/c/macchine', `Tutte le macchine (${catPhotos('macchine').length})`)}</div></section>`;
+}
+
+function portraits(c) {
+  const l = catPhotos(c.id).filter(p => !p.sub); if (l.length < 2) return '';
+  const big = l[2] || l[0], small = l.find(p => p !== big);
+  grp('rit', [big, small]);
+  const who = (l.find(p => p.title) || {}).title;
+  return `<section class="sec port">
+    <header class="sh"><h2 class="ts-title rv">${esc(c.name)}</h2><p class="rv">${esc(who ? `${plural(l.length, 'scatto', 'scatti')} con ${who}.` : `${plural(l.length, 'scatto', 'scatti')}.`)}</p></header>
+    <div class="portrow">${fig(big, 'rit', 0, '(max-width:760px) 80vw, 36vw', {cap: false, cls: 'a'})}${fig(small, 'rit', 1, '(max-width:760px) 60vw, 24vw', {cap: false, cls: 'b'})}</div>
+    <div class="sh">${more(`#/c/${c.id}`, `Tutti i ritratti (${l.length})`)}</div></section>`;
+}
+
+// Natura: mosaico con foto di misure diverse.
+function nature(c) {
+  const l = catPhotos(c.id).filter(p => !p.sub && p.category === c.id && !/^macchine/.test(p.id));
+  if (l.length < 3) return '';
+  const wide = l.filter(p => p.w / p.h > 1.2), tall = l.filter(p => p.w / p.h <= 1.2);
+  const pick = [wide[0], tall[0], tall[1], wide[1], tall[2], wide[2]].filter(Boolean);
+  const names = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'];
+  grp('nat', pick);
+  return `<section class="sec nat">
+    <header class="sh"><h2 class="ts-title rv">${esc(c.name)}</h2><p class="rv">Montagna, bosco e acqua, con la luce che c’è.</p></header>
+    <div class="mosaic">${pick.map((p, i) => fig(p, 'nat', i, i % 3 === 0 ? '(max-width:760px) 100vw, 56vw' : '(max-width:760px) 50vw, 28vw', {cap: false, cls: names[i]})).join('')}</div>
+    <div class="sh">${more(`#/c/${c.id}`, `Tutte le foto di natura (${catPhotos(c.id).length})`)}</div></section>`;
+}
+
+// Architettura: colonne sfalsate.
+function architecture(c) {
+  const l = catPhotos(c.id); if (l.length < 3) return '';
+  const tall = l.filter(p => p.h > p.w), pick = (tall.length >= 4 ? tall : l).slice(0, 4);
+  grp('arc', pick);
+  return `<section class="sec arch">
+    <header class="sh"><h2 class="ts-title rv">${esc(c.name)}</h2><p class="rv">Barcellona, Londra e le linee che si incontrano.</p></header>
+    <div class="archrow">${figs('arc', pick, '(max-width:760px) 46vw, 23vw', {})}</div>
+    <div class="sh">${more(`#/c/${c.id}`, `Tutta l’architettura (${l.length})`)}</div></section>`;
+}
+
+// Street: foto larghe, una sotto l'altra con ritmo diverso.
+function street(c) {
+  const l = catPhotos(c.id); if (!l.length) return '';
+  grp('str', l);
+  return `<section class="sec str">
+    <header class="sh"><h2 class="ts-title rv">${esc(c.name)}</h2><p class="rv">Persone in movimento, luci di notte, musei in bianco e nero.</p></header>
+    <div class="strrow">${l.map((p, i) => fig(p, 'str', i, '(max-width:760px) 100vw, 50vw', {cap: false, cls: 's' + (i % 4)})).join('')}</div>
+    <div class="sh">${more(`#/c/${c.id}`, `Tutte le foto street (${l.length})`)}</div></section>`;
+}
+
+function generic(c) {
+  const l = catPhotos(c.id).filter(p => !p.sub).slice(0, 4); if (!l.length) return '';
+  return `<section class="sec gen"><header class="sh"><h2 class="ts-title rv">${esc(c.name)}</h2></header>
+    <div class="genrow">${figs('g-' + c.id, l, '(max-width:760px) 50vw, 25vw', {})}</div>
+    <div class="sh">${more(`#/c/${c.id}`, `Tutte le foto di ${c.name} (${catPhotos(c.id).length})`)}</div></section>`;
+}
+
+function indexList() {
+  const rows = [];
+  D.categories.forEach(c => {
+    const n = catPhotos(c.id).length; if (!n) return;
+    rows.push({href: `#/c/${c.id}`, name: c.name, n, p: coverOf(c), sub: false});
+    (c.subs || []).forEach(sb => { const l = subPhotos(c, sb); if (l.length) rows.push({href: `#/c/${c.id}/${sb.id}`, name: sb.name, n: l.length, p: coverOf(c, sb), sub: true}); });
+  });
+  rows.push({href: '#/c/all', name: 'Tutte le foto', n: D.photos.length, p: null, sub: false});
+  return `<section class="sec index" id="indice"><header class="sh"><h2 class="ts-title rv">Tutti i lavori</h2><p class="rv">Per nome, con il numero di foto.</p></header>
+    <ul class="list">${rows.map(r => `<li class="rv"><a class="row${r.sub ? ' sub' : ''}" href="${r.href}"><span class="nm ts-title">${esc(r.name)}</span><span class="ct">${nFoto(r.n)}</span>${r.p ? `<img src="${esc(r.p.thumb)}" alt="" width="${Math.round(56 * r.p.w / r.p.h)}" height="56" loading="lazy">` : '<span class="nothumb"></span>'}</a></li>`).join('')}</ul></section>`;
+}
+
+function about() {
+  const s = D.site;
+  return `<section class="sec about" id="chi-sono"><div class="ab">
+    <h2 class="ts-title rv">${esc(s.aboutTitle || 'Dietro l’obiettivo')}</h2>
+    <div class="rv"><p class="big">${esc(s.about || '')}</p><p class="facts">${esc(s.facts || 'Classe 2005. Fotografo dal 2022.')}</p></div></div></section>`;
+}
+function contact() {
+  const s = D.site;
+  return `<section class="sec contact" id="contatti"><div class="ab">
+    <h2 class="ts-title rv">Lavoriamo insieme?</h2>
+    <div class="rv"><p class="big">Scrivimi su Instagram per shooting e collaborazioni.</p>
+    <p class="act"><a class="ts-button" href="${esc(s.instagram)}" target="_blank" rel="noopener">@${esc(hdl(s.instagram))}</a>${s.tiktok ? `<a class="plain" href="${esc(s.tiktok)}" target="_blank" rel="noopener">TikTok @${esc(hdl(s.tiktok))}</a>` : ''}</p></div></div></section>`;
+}
+
+function home() {
+  G = {};
+  const s = D.site;
+  const cats = D.categories;
+  const out = [opening()];
+  // Progetti (sub) e categorie nell'ordine delle serie del sito.
+  const monza = [];
+  cats.forEach(c => (c.subs || []).forEach(sb => { if (sb.id !== 'cielo-stellato') monza.push([c, sb]); }));
+  monza.forEach(([c, sb], i) => out.push(strip(c, sb, i === 0 ? 'lavori' : '')));
+  if (!monza.length) out.push('<span id="lavori"></span>');
+  out.push(compare());
+  const find = id => cats.find(c => c.id === id);
+  const done = new Set(['macchine']);
+  const rit = find('ritratti'); if (rit) { out.push(portraits(rit)); done.add('ritratti'); }
+  const nat = find('natura'); if (nat) { const sb = (nat.subs || []).find(x => x.id === 'cielo-stellato'); if (sb) out.push(sky(nat, sb)); out.push(nature(nat)); done.add('natura'); }
+  const arc = find('architettura'); if (arc) { out.push(architecture(arc)); done.add('architettura'); }
+  const str = find('street'); if (str) { out.push(street(str)); done.add('street'); }
+  cats.filter(c => !done.has(c.id)).forEach(c => out.push(generic(c)));
+  out.push(indexList(), about(), contact());
+  view.innerHTML = out.join('');
   const sc = view.querySelector('[data-scroll]');
-  sc.onclick = e => { e.preventDefault(); $('#portfolio').scrollIntoView({behavior: 'smooth'}); };
-  document.title = `${s.name} · Fotografia`;
+  if (sc) sc.onclick = e => { e.preventDefault(); ($('#lavori') || $('#indice')).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); };
+  document.title = `${s.fullName || 'Ivan Sudano'} · Fotografia`;
   arm(view);
 }
 
+/* ---------- pagina di una categoria ---------- */
 let cur = {list: [], label: ''};
 function gallery(catId, subId, keepScroll) {
   const all = catId === 'all';
@@ -141,96 +226,40 @@ function gallery(catId, subId, keepScroll) {
   const base = all ? D.photos : catPhotos(catId);
   const inGroup = p => !subId || (all ? p.category === subId : p.sub === subId);
   const list = base.filter(inGroup);
-  const grp = groups.find(g => g.id === subId);
+  const grpSel = groups.find(g => g.id === subId);
   const title = all ? 'Tutte le foto' : cat.name;
   const hrefFor = id => all ? `#/c/all${id ? '/' + id : ''}` : `#/c/${catId}${id ? '/' + id : ''}`;
   const cnt = g => all ? catPhotos(g.id).length : base.filter(p => p.sub === g.id).length;
-  const chips = groups.length ? `<div class="chips"><a class="chip ${!subId ? 'on' : ''}" href="${hrefFor('')}">Tutte<sup>${base.length}</sup></a>` +
-    groups.map(g => `<a class="chip ${subId === g.id ? 'on' : ''}" href="${hrefFor(g.id)}">${esc(g.name)}<sup>${cnt(g)}</sup></a>`).join('') + '</div>' : '<div style="height:30px"></div>';
-  const subline = grp && grp.description ? grp.description : `${list.length} ${list.length === 1 ? 'fotografia' : 'fotografie'}`;
-  const items = list.map((p, i) => `<button class="ph" data-i="${i}" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}" aria-label="${esc(p.title || 'Apri foto')}">
-      <img data-ld src="${esc(p.thumb)}" width="${p.w}" height="${p.h}" alt="${esc(p.title || title)}" loading="lazy" decoding="async">${p.title ? `<span class="cap">${esc(p.title)}</span>` : ''}</button>`).join('');
-  const head = `<a class="back" href="#/">← Portfolio</a><h1>${esc(grp && !all ? grp.name : title)}</h1><p class="sub">${esc(subline)}</p>`;
+  const chips = groups.length ? `<div class="chips"><a class="chip ${!subId ? 'on' : ''}" href="${hrefFor('')}">Tutte <span>${base.length}</span></a>` +
+    groups.map(g => `<a class="chip ${subId === g.id ? 'on' : ''}" href="${hrefFor(g.id)}">${esc(g.name)} <span>${cnt(g)}</span></a>`).join('') + '</div>' : '';
+  const subline = grpSel && grpSel.description ? grpSel.description : `${nFoto(list.length)}`;
+  grp('gal', list);
+  const items = list.map((p, i) => `<button class="pic ph" data-g="gal" data-i="${i}" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}" aria-label="${esc(p.title || 'Apri foto')}">${pimg(p, '(max-width:760px) 50vw, 33vw')}${p.title ? `<span class="cap">${esc(p.title)}</span>` : ''}</button>`).join('');
+  const head = `<a class="back" href="#/">← Portfolio</a><h1 class="ts-title">${esc(grpSel && !all ? grpSel.name : title)}</h1><p class="sub">${esc(subline)}</p>`;
   if (keepScroll && $('.page')) {
     $('.page .headblk').innerHTML = head + chips;
-    const g = $('.gallery'); g.innerHTML = items || '<p class="empty">Nessuna foto ancora.</p>';
+    $('.gallery').innerHTML = items || '<p class="empty">Nessuna foto ancora.</p>';
   } else {
-    view.innerHTML = `<section class="page fade-view"><div class="wrap"><div class="headblk">${head}${chips}</div><div class="gallery">${items || '<p class="empty">Nessuna foto ancora.</p>'}</div></div></section>`;
+    view.innerHTML = `<section class="page fade-view"><div class="headblk">${head}${chips}</div><div class="gallery">${items || '<p class="empty">Nessuna foto ancora.</p>'}</div></section>`;
   }
   cur = {list, label: title};
-  $('.gallery').onclick = e => { const b = e.target.closest('.ph'); if (b) openLB(+b.dataset.i); };
-  document.title = `${grp && !all ? grp.name + ' · ' : ''}${title} · ${D.site.name}`;
+  document.title = `${grpSel && !all ? grpSel.name + ' · ' : ''}${title} · ${D.site.fullName || 'Ivan Sudano'}`;
   arm(view);
 }
 function notFound() {
-  view.innerHTML = `<section class="page"><div class="wrap"><h1>Pagina non trovata</h1><p class="sub"><a href="#/" style="color:var(--accent)">Torna alla home</a></p></div></section>`;
+  view.innerHTML = `<section class="page"><div class="headblk"><h1 class="ts-title">Pagina non trovata</h1><p class="sub"><a href="#/">Torna alla home</a></p></div></section>`;
 }
 
-
-/* ---------- home: foto casuali che cambiano da sole + testi di presentazione ---------- */
-const HERO_TEXTS = [
-  'Ivan Sudano | Fotografo, classe 2005.',
-  'Fotografo dal 2022 | Da {anni} anni scatto ogni volta che posso.',
-  'Auto, ritratti, natura e urban | Con qualche scatto di architettura.',
-  'Monza GT Open | Ho fotografato le gare da bordo pista. | monza-gt-open',
-  'Lavoriamo insieme? | Scrivimi su Instagram per shooting e collaborazioni.'
-];
-let heroTimer = null, heroStop = null;
-const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
-function stopHero() { clearTimeout(heroTimer); heroTimer = null; if (heroStop) { heroStop(); heroStop = null; } }
-function startHero() {
-  const root = $('.hero'); if (!root) return;
-  const s = D.site;
-  const anni = Math.max(1, new Date().getFullYear() - 2022);
-  const lines = (Array.isArray(s.heroTexts) && s.heroTexts.length ? s.heroTexts : HERO_TEXTS).map(t => {
-    const [h = '', p = '', tag = ''] = String(t).split('|').map(x => x.replace(/\{anni\}/g, anni).trim());
-    return {h, p, tag};
-  });
-  // Foto: se il testo e' legato a una categoria/progetto (terzo campo), escono solo le sue foto.
-  const bags = {}; let last = null;
-  const pool = tag => {
-    const all = tag ? D.photos.filter(p => p.category === tag || p.sub === tag) : D.photos;
-    const base = all.length ? all : D.photos;
-    const land = base.filter(p => p.w / p.h >= 1.3);
-    return land.length >= (tag ? 1 : 3) ? land : base;
-  };
-  const pick = tag => {
-    const k = tag || '*';
-    if (!bags[k] || !bags[k].length) { bags[k] = shuffle(pool(tag)); if (bags[k].length > 1 && bags[k][bags[k].length - 1] === last) bags[k].unshift(bags[k].pop()); }
-    last = bags[k].pop(); return last;
-  };
-  const imgs = [...root.querySelectorAll('.hero-img')], ht = $('.ht', root), h1 = $('h1', ht), pt = $('.tag', ht), dots = $('.dots', root);
-  let cur = 0, ti = 0;
-  const setImg = (el, p) => { el.src = p.src; el.style.objectPosition = p.focus || '50% 50%'; };
-  const setText = i => { h1.textContent = lines[i].h; pt.textContent = lines[i].p; dots.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i)); };
-  dots.innerHTML = lines.length > 1 ? lines.map((_, i) => `<button role="tab" aria-label="Testo ${i + 1}"></button>`).join('') : '';
-  setImg(imgs[0], pick(lines[0].tag)); setText(0);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const secs = Math.min(30, Math.max(4, Number(s.heroSeconds) || 8));
-  let visible = true;
-  const step = next => {
-    next = next ?? (ti + 1) % lines.length;
-    const p = pick(lines[next].tag), nxt = imgs[1 - cur], pre = new Image();
-    pre.onload = pre.onerror = () => {
-      setImg(nxt, p); nxt.classList.add('on'); imgs[cur].classList.remove('on'); cur = 1 - cur;
-      ht.classList.add('out');
-      setTimeout(() => { ti = next; setText(ti); ht.classList.remove('out'); }, 450);
-    };
-    pre.src = p.src;
-  };
-  const loop = () => { heroTimer = setTimeout(() => { if (visible && !document.hidden) step(); loop(); }, secs * 1000); };
-  dots.onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = [...dots.children].indexOf(b); clearTimeout(heroTimer); step(i); if (!reduce) loop(); };
-  const io2 = new IntersectionObserver(es => { visible = es[0].isIntersecting; }, {threshold: .2}); io2.observe(root);
-  heroStop = () => io2.disconnect();
-  if (!reduce) loop();
-}
+view.addEventListener('click', e => {
+  const b = e.target.closest('.pic'); if (!b || !G[b.dataset.g]) return;
+  cur = {list: G[b.dataset.g], label: ''};
+  openLB(+b.dataset.i);
+});
 
 /* ---------- router ---------- */
 let lastCat = null;
 function route() {
-  stopHero();
   if (lbOpen()) closeLB(true);
-  toggleMenu(false);
   const h = location.hash || '#/';
   const parts = h.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   markNav(parts[0] === 'c' ? `#/c/${parts[1]}` : '#/');
@@ -314,12 +343,13 @@ function igCard() {
   setTimeout(() => requestAnimationFrame(() => el.classList.add('show')), 3500);
 }
 
+
 /* ---------- protezione base contro il salvataggio delle foto ---------- */
-document.addEventListener('contextmenu', e => { if (e.target.closest('img,.ph,.card,.proj,.hero,.lb')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('img,.pic,.lb')) e.preventDefault(); });
 document.addEventListener('dragstart', e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
 
 /* ---------- start ---------- */
 load().then(() => { chrome(); route(); igCard(); }).catch(err => {
-  view.innerHTML = '<section class="page"><div class="wrap"><h1>Ops</h1><p class="sub">Non riesco a caricare le foto. Riprova tra poco.</p></div></section>'; console.error(err);
+  view.innerHTML = '<section class="page"><div class="headblk"><h1 class="ts-title">Ops</h1><p class="sub">Non riesco a caricare le foto. Riprova tra poco.</p></div></section>'; console.error(err);
 });
 })();
