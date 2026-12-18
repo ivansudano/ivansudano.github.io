@@ -134,6 +134,25 @@ footer{padding:1.4rem var(--space) 2rem;border-top:1px solid var(--line);color:v
 .lb.loading .spin{opacity:1}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* card ultimo post Instagram */
+.igc{position:fixed;left:clamp(12px,2vw,24px);bottom:clamp(12px,2vw,24px);z-index:70;width:min(380px,calc(100vw - 24px));background:rgba(19,19,19,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px;box-shadow:0 22px 60px rgba(0,0,0,.6);overflow:hidden;transform:translateY(30px);opacity:0;pointer-events:none;transition:transform .7s var(--ease),opacity .6s}
+.igc.show{transform:none;opacity:1;pointer-events:auto}
+.igc .cv{display:flex;gap:14px;padding:12px 38px 16px 12px;align-items:center}
+.igc img{width:78px;height:78px;object-fit:cover;flex:none;border-radius:14px}
+.igc .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.igc .t{display:flex;align-items:center;gap:6px;font-size:.85rem;font-weight:600}
+.igc .t svg{width:15px;height:15px}
+.igc .cp{font-size:.92rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.igc .go{font-size:.82rem;color:var(--muted);transition:color .2s}
+.igc:hover .go{color:var(--fg)}
+.igc .x{position:absolute;top:6px;right:8px;width:30px;height:30px;font-size:1.3rem;line-height:1;color:var(--muted);border-radius:50%}
+.igc .x:hover{color:var(--fg);background:rgba(241,238,232,.1)}
+.igc .bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--fg);transform-origin:left;animation:igbar 12s linear forwards;animation-play-state:paused}
+.igc.show .bar{animation-play-state:running}
+.igc:hover .bar{animation-play-state:paused}
+@keyframes igbar{to{transform:scaleX(0)}}
+@media(max-width:820px){.igc{bottom:calc(12px + env(safe-area-inset-bottom))}}
+
 @media(max-width:820px){
   .home{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "stage" "cats" "note";grid-template-rows:auto;min-height:0;row-gap:1.2rem}
   .stage{position:static;height:auto}

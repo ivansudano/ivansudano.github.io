@@ -304,7 +304,9 @@ function paneCat() {
 
 /* ---------- profilo ---------- */
 function paneProfilo() {
-  const s = data.site;
+  const s = data.site; const ip = s.igPost = s.igPost || {enabled: false, url: '', caption: '', photo: ''};
+  const opts = data.photos.map(p => `<option value="${esc(p.id)}" ${p.id === ip.photo ? 'selected' : ''}>${esc(catName(p.category))} · ${esc(p.title || p.id)}${pending[p.id] ? ' (nuova)' : ''}</option>`).join('');
+  const prev = () => { const p = data.photos.find(x => x.id === ip.photo); return p ? `<img src="${esc(thumbSrc(p))}" alt="" style="width:110px;height:110px;object-fit:cover;border-radius:14px;margin-bottom:14px">` : ''; };
   const F = (k, l, ta, ph) => `<label class="f"><span>${l}</span>${ta ? `<textarea data-k="${k}" placeholder="${esc(ph || '')}">${esc(s[k] || '')}</textarea>` : `<input type="text" data-k="${k}" value="${esc(s[k] || '')}" placeholder="${esc(ph || '')}">`}</label>`;
   $('#pane').innerHTML = intro('Testi e social', 'I testi che compaiono sul sito. Le modifiche si vedono dopo “Pubblica sul sito”.') + `
   <section class="card"><h3>Home</h3>
@@ -316,8 +318,19 @@ function paneProfilo() {
     ${F('facts', 'Riga piccola sotto il testo', 0, 'Classe 2005. Fotografo dal 2022.')}</section>
   <section class="card"><h3>Social e contatti</h3>
     ${F('instagram', 'Link Instagram', 0, 'https://www.instagram.com/…')}
-    ${F('tiktok', 'Link TikTok', 0, 'https://www.tiktok.com/@…')}</section>`;
-  $('#pane').oninput = e => { const k = e.target.dataset.k; if (k) { s[k] = e.target.value; mark(); } };
+    ${F('tiktok', 'Link TikTok', 0, 'https://www.tiktok.com/@…')}</section>
+  <section class="card"><h3>Notifica ultimo post Instagram</h3>
+    <p class="hint" style="margin-bottom:14px">Sul sito compare una piccola card per qualche secondo (una volta a visita). Quando pubblichi un nuovo post su Instagram, incolla qui il link e scegli la foto.</p>
+    <label class="chk" style="margin:0 0 16px"><input type="checkbox" data-ip="enabled" ${ip.enabled ? 'checked' : ''}><span>Mostra la notifica sul sito</span></label>
+    <label class="f"><span>Link del post</span><input type="text" data-ip="url" value="${esc(ip.url)}" placeholder="https://www.instagram.com/p/XXXXXXXX/"></label>
+    <label class="f"><span>Foto da mostrare (la stessa del post)</span><select data-ip="photo"><option value="">Scegli una foto</option>${opts}</select></label>
+    <div id="igprev">${prev()}</div>
+    <label class="f"><span>Testo breve (facoltativo)</span><input type="text" data-ip="caption" value="${esc(ip.caption)}" maxlength="90" placeholder="es. Nuovo scatto da Monza"></label></section>`;
+  $('#pane').oninput = e => {
+    const k = e.target.dataset.k, i = e.target.dataset.ip;
+    if (k) { s[k] = e.target.value; mark(); }
+    if (i) { ip[i] = i === 'enabled' ? e.target.checked : e.target.value; if (i === 'photo') $('#igprev').innerHTML = prev(); mark(); }
+  };
 }
 
 /* ---------- publish ---------- */
