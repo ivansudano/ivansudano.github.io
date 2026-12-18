@@ -108,7 +108,10 @@ function home() {
     auto = setInterval(() => { if (!document.hidden && resting) show(r, k + 1); }, 1900);
     timers.push(auto);
   };
+  document.body.classList.remove('calm');
   links.forEach((a, i) => {
+    a.addEventListener('mouseenter', () => document.body.classList.add('calm'));
+    a.addEventListener('mouseleave', () => document.body.classList.remove('calm'));
     const pick = () => { if (i !== r) show(i, 0); restart(); };
     a.addEventListener('mouseenter', pick); a.addEventListener('focus', pick);
   });

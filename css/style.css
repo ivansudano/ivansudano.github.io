@@ -50,8 +50,8 @@ main{padding-top:5.6rem}
 /* home */
 .home{display:grid;grid-template-columns:5fr 7fr;grid-template-areas:"intro stage" "cats stage" "note stage";grid-template-rows:auto 1fr auto;column-gap:var(--gap);padding:clamp(1.5rem,3vw,3rem) var(--space) var(--space);min-height:calc(100svh - 4rem)}
 .intro{grid-area:intro;max-width:26ch;font-size:clamp(1.05rem,1.3vw,1.4rem);line-height:1.35}
-.cats{grid-area:cats;align-self:center;padding:2rem 0}
-.cat{display:flex;align-items:baseline;gap:1rem;padding:.1em 0}
+.cats{grid-area:cats;align-self:center;justify-self:start;padding:2rem 0}
+.cat{display:flex;width:fit-content;align-items:baseline;gap:1rem;padding:.1em 0}
 .cat .nm{font-size:clamp(2.3rem,4.4vw,4.8rem);color:var(--fg);opacity:.34;transition:opacity .35s var(--ease),transform .45s var(--ease)}
 .cat .ct{font-size:.9rem;color:var(--muted);opacity:0;transition:opacity .3s}
 .cat.on .nm{opacity:1;transform:translateX(.18em)}
